@@ -6,18 +6,62 @@ An IntelliJ plugin that brings EK9 language features and debugging to JetBrains 
 - **Language features** — the EK9 language server (`ek9 -ls`), via LSP4IJ's LSP client → diagnostics + hover.
 - **Debugging** — the EK9 debug adapter (`ek9 -dap`), via LSP4IJ's DAP client → breakpoints in `.ek9`
   files, call stack, locals, stepping. This is the exact adapter that powers VS Code.
+- **Live templates** — the VS Code extension's snippets, such as `_hello` then Tab.
+- **Syntax colouring** — the EK9 TextMate bundle, built in.
 
-**Why LSP4IJ:** IntelliJ is not DAP-native, and its built-in LSP API is Ultimate-only. [LSP4IJ]
-(https://github.com/redhat-developer/lsp4ij) is a free, open-source LSP **and** DAP client that works
-in **Community Edition** — so both halves run on Community. Syntax colouring already comes from the EK9
-TextMate bundle (works in IntelliJ today); the `fileNamePatternMapping` for `*.ek9` deliberately
-preserves it.
+**Why LSP4IJ:** IntelliJ is not DAP-native, and its built-in LSP API is Ultimate-only.
+[LSP4IJ](https://github.com/redhat-developer/lsp4ij) is a free, open-source LSP **and** DAP client that works
+in **Community Edition** — so both halves run on Community.
 
 ## Prerequisites
 
-- IntelliJ IDEA **Community** 2024.2+.
-- The **LSP4IJ** plugin installed (Settings → Plugins → Marketplace → "LSP4IJ").
-- A built EK9 compiler jar (`compiler-cli/target/ek9c-jar-with-dependencies.jar`) and a Java 25.
+- IntelliJ IDEA 2024.2+, **Community** is enough. The tests have been run on 2024.3 and 2025.3.
+- The **LSP4IJ** plugin (Settings → Plugins → Marketplace → "LSP4IJ").
+- An EK9 compiler: `ek9c-jar-with-dependencies.jar` (in `compiler-cli/target` of an EK9 build) with Java 25.0.5.1 or
+  later, or the native `ek9` executable.
+
+## Install
+
+1. Build the zip (see [Build / run](#build--run)). It is `build/distributions/intellij-ek9-ls-<version>.zip`.
+2. **Settings → Plugins → ⚙ → Install Plugin from Disk**, choose the zip and restart.
+3. If you added an EK9 bundle by hand before, remove it from **Settings → Editor → TextMate Bundles**.
+
+## Set up
+
+1. Open **Settings → Tools → EK9** and fill in, as full paths (`~` does not work):
+   - **Java command**: the `bin/java` of a Java 25.0.5.1 or later. Plain `java` uses the one on the PATH.
+   - **EK9 compiler jar**: `ek9c-jar-with-dependencies.jar`, or tick **Use native EK9 executable** and give the path of
+     `ek9` instead.
+2. Open a `.ek9` file, which starts the language server.
+3. Check it in **View → Tool Windows → Language Servers**. After changing the settings, right-click
+   **EK9 Language Server** there and restart it.
+
+The same steps are in the plugin's description, under **Settings → Plugins**.
+
+## Live templates
+
+In a `.ek9` file, type an abbreviation and press Tab, then Tab again to move between fields. ⌘J (Ctrl+J) lists them,
+and so does **Settings → Editor → Live Templates → EK9**. Some to start with:
+
+| Abbreviation | Inserts |
+|---|---|
+| `_hello` | A complete program that prints a greeting |
+| `_println` | Print an expression |
+| `_if`, `_ifelse`, `_ifset` | Conditionals, `_ifset` enters the block only if the value is set |
+| `_for`, `_forin`, `_while` | Loops |
+| `_cats` | A stream, with a list of the pipeline operations |
+| `_opr` | An operator, with a list of the operators |
+
+They work without the language server. The prefixes are the same as in VS Code, apart from the full package template:
+it is only `_defpa4` here, because an abbreviation can only be used once.
+
+## If something is wrong
+
+- **No diagnostics**: check the server in the Language Servers window, and try a small folder with one `.ek9` file.
+- **"Unrecognized" or format error for a TextMate bundle**: a bundle added by hand has moved. Remove it, this plugin
+  has its own.
+- **IntelliJ is slow or runs out of memory**: it may be indexing Claude Code worktrees. Add `.claude` to
+  **Settings → Editor → File Types → Ignored Files and Folders**.
 
 ## Build / run
 
@@ -43,16 +87,23 @@ The Gradle wrapper is committed, so `./gradlew` works on a fresh clone (it downl
 first run). Remember the build JVM must be JDK 21 — if your default `java` is 25, pass it explicitly,
 e.g. `./gradlew -Dorg.gradle.java.home="$(/usr/libexec/java_home -v 21)" buildPlugin`.
 
-In the sandbox IDE, set the EK9 paths (until a Settings UI lands, edit the stored `ek9.xml`, or set
-them in `Ek9Settings` defaults): `javaCommand` (e.g. `/usr/bin/java`) and `compilerPath`
-(the `ek9c-jar-with-dependencies.jar`). Open a `.ek9` file — LSP4IJ should start `ek9 -ls` and show
-diagnostics/hover.
+`./gradlew test` expands the live templates and checks the colouring in a headless IntelliJ.
+
+### Files copied from other repositories
+
+- **Live templates**: do not edit `liveTemplates/EK9.xml`. Change `snippets/snippets.json` in `vscode-ek9-ls`, then run
+  `tools/generate-live-templates.py` with both repositories checked out side by side.
+- **Colouring**: `textmate/ek9/syntaxes/ek9.tmLanguage` is a copy of `packaging/repo-site/textMate/ek9/ek9.tmLanguage`
+  in the `ek9` repository. Copy it again when that changes.
 
 ## Status
 
 - ✅ **Settings** — `Ek9Configurable` (Settings → Tools → **EK9**): Java command, EK9 compiler jar,
   "use native" toggle, backed by `Ek9Settings`. Both `-ls` and `-dap` read these.
-- ✅ **LSP half** — `Ek9LanguageServerFactory` spawns `ek9 -ls`, mapped to `*.ek9` (colouring preserved). Builds and loads.
+- ✅ **LSP half** — `Ek9LanguageServerFactory` spawns `ek9 -ls`, mapped to `*.ek9` by name pattern, not a
+  file type, so the TextMate colouring is preserved. Tested in IntelliJ 2025.3.
+- ✅ **Live templates** — generated from the VS Code snippets, limited to `*.ek9` by `Ek9TemplateContextType`.
+- ✅ **Syntax colouring** — `Ek9TextMateBundleProvider` registers the bundle in `textmate/ek9`.
 - ✅ **DAP — Route A proven (2026-09-16)** — `ek9 -dap` driven by LSP4IJ's **built-in "Debug Adapter
   Protocol" run configuration** works in IntelliJ **Community**, with *zero plugin code*: breakpoint in
   `s7demo.ek9` binds and hits, execution stops, the call stack shows the EK9 frame (`_main:17,
@@ -100,7 +151,7 @@ hand-craft it — see below.
 
 To use it in a sandbox IDE:
 
-1. `./gradlew runIde` (build JVM = JDK 21, see the build note above). Set the EK9 paths in `Ek9Settings`.
+1. `./gradlew runIde` (build JVM = JDK 21, see the build note above). Set the EK9 paths in Settings → Tools → EK9.
 2. Run → Edit Configurations → **+** → **Debug Adapter Protocol**.
 3. **Server** tab — select the registered **EK9** server (no command to type: `startServer()` supplies it).
 4. **Configuration** tab — set the program to the compiled jar, e.g.
@@ -119,9 +170,15 @@ route Kotlin/Scala/Groovy use) for the debug half; the LSP half stays on LSP4IJ 
 
 ```
 build.gradle.kts / settings.gradle.kts / gradle.properties   IntelliJ Platform Gradle Plugin 2.16 + LSP4IJ 0.20.1
-src/main/resources/META-INF/plugin.xml                        depends lsp4ij; server + fileNamePatternMapping + debugAdapterServer
+src/main/resources/META-INF/plugin.xml                        depends lsp4ij + textmate; all the registrations
+src/main/resources/liveTemplates/EK9.xml                      live templates (generated)
 src/main/kotlin/org/ek9lang/intellij/Ek9Settings.kt           java + compiler-jar paths
-src/main/kotlin/org/ek9lang/intellij/lsp/Ek9LanguageServerFactory.kt   spawns `ek9 -ls`
-src/main/kotlin/org/ek9lang/intellij/dap/Ek9DapDescriptorFactory.kt    registers the EK9 DAP server
-src/main/kotlin/org/ek9lang/intellij/dap/Ek9DapDescriptor.kt          spawns `ek9 -dap`; launch body + `.ek9` association
+src/main/kotlin/org/ek9lang/intellij/Ek9Configurable.kt       Settings → Tools → EK9
+src/main/kotlin/org/ek9lang/intellij/lsp/Ek9LanguageServerFactory.kt          spawns `ek9 -ls`
+src/main/kotlin/org/ek9lang/intellij/dap/Ek9DapDescriptorFactory.kt           registers the EK9 DAP server
+src/main/kotlin/org/ek9lang/intellij/dap/Ek9DapDescriptor.kt                  spawns `ek9 -dap`; launch body + `.ek9` association
+src/main/kotlin/org/ek9lang/intellij/template/Ek9TemplateContextType.kt       live templates in `*.ek9` only
+src/main/kotlin/org/ek9lang/intellij/textmate/Ek9TextMateBundleProvider.kt    registers the bundle
+textmate/ek9                                                  TextMate bundle, shipped beside the plugin's lib folder
+tools/generate-live-templates.py                              VS Code snippets → live templates
 ```

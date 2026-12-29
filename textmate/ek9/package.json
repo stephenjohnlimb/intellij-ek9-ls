@@ -1,0 +1,21 @@
+{
+  "name": "ek9",
+  "version": "0.0.1",
+  "contributes": {
+    "languages": [
+      {
+        "id": "ek9",
+        "aliases": ["ek9"],
+        "extensions": [".ek9"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ek9",
+        "scopeName": "source.ek9",
+        "path": "./syntaxes/ek9.tmLanguage"
+      }
+    ]
+  }
+}

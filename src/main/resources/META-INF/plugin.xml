@@ -11,15 +11,39 @@
           <li><b>Debugging</b> via the EK9 debug adapter (<code>ek9 -dap</code>, DAP) &mdash;
               breakpoints in <code>.ek9</code> files, call stack, locals and stepping. The same
               adapter that powers the VS Code extension.</li>
+          <li><b>Live templates</b> for common EK9 constructs &mdash; type <code>_</code> and an
+              abbreviation, such as <code>_hello</code>, then Tab.</li>
         </ul>
-        Syntax colouring is provided by the EK9 TextMate bundle. Configure the Java command and the
-        EK9 compiler jar in Settings (see the EK9 settings), reusing the same jar as the language
-        server.
+        <h3>Setting up</h3>
+        <ol>
+          <li>Open <b>Settings &rarr; Tools &rarr; EK9</b> and fill in, as full paths (<code>~</code> does not work):
+            <ul>
+              <li><b>Java command</b>: the <code>bin/java</code> of a Java 25.0.5.1 or later. Plain <code>java</code>
+                  uses the one on the PATH, which may be older.</li>
+              <li><b>EK9 compiler jar</b>: <code>ek9c-jar-with-dependencies.jar</code>, found in
+                  <code>compiler-cli/target</code> of an EK9 build.</li>
+              <li>Or tick <b>Use native EK9 executable</b> and give the path of <code>ek9</code> instead of the jar.</li>
+            </ul>
+          </li>
+          <li>Open a <code>.ek9</code> file, which starts the language server.</li>
+          <li>Check it in <b>View &rarr; Tool Windows &rarr; Language Servers</b>. After changing the settings,
+              right-click <b>EK9 Language Server</b> there and restart it.</li>
+        </ol>
+        <h3>Where things are</h3>
+        <ul>
+          <li><b>Live templates</b>: Settings &rarr; Editor &rarr; Live Templates &rarr; EK9. They work without the
+              language server.</li>
+          <li><b>Syntax colouring</b>: built in. If you added an EK9 bundle by hand under Settings &rarr; Editor
+              &rarr; TextMate Bundles, remove it.</li>
+          <li><b>Debugging</b>: Run &rarr; Edit Configurations &rarr; + &rarr; Debug Adapter Protocol, then choose
+              <b>EK9</b> as the server.</li>
+        </ul>
     ]]></description>
 
     <!-- The platform, plus LSP4IJ (which brings the LSP + DAP client this plugin registers into). -->
     <depends>com.intellij.modules.platform</depends>
     <depends>com.redhat.devtools.lsp4ij</depends>
+    <depends>org.jetbrains.plugins.textmate</depends>
 
     <!-- LSP4IJ registrations -->
     <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
@@ -50,5 +74,11 @@
                                  id="org.ek9lang.intellij.Ek9Configurable"
                                  instance="org.ek9lang.intellij.Ek9Configurable"
                                  displayName="EK9"/>
+        <!-- Live templates, generated from the VS Code snippets by tools/generate-live-templates.py. -->
+        <liveTemplateContext contextId="EK9"
+                             implementation="org.ek9lang.intellij.template.Ek9TemplateContextType"/>
+        <defaultLiveTemplates file="/liveTemplates/EK9.xml"/>
+        <!-- Syntax colouring: the TextMate bundle that ships in the plugin's folder. -->
+        <textmate.bundleProvider implementation="org.ek9lang.intellij.textmate.Ek9TextMateBundleProvider"/>
     </extensions>
 </idea-plugin>
